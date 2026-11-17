@@ -38,14 +38,14 @@ distribution installed (linux-firmware build `20260224110949`, sha256
 `b94217a9…`); anything else is refused.
 
 ```sh
-python3 firmware/mt7961-iq-fw-v65.py          # finds /lib/firmware/mediatek/WIFI_RAM_CODE_MT7961_1.bin{,.zst,.xz}
+python3 firmware/mt7961-iq-fw-v66.py          # finds /lib/firmware/mediatek/WIFI_RAM_CODE_MT7961_1.bin{,.zst,.xz}
 sudo install -m 644 WIFI_RAM_CODE_MT7961_1.bin /lib/firmware/mediatek/
 ```
 
 - **Which file loads:** the uncompressed file takes priority over the
   distribution's `.zst`/`.xz`.
 - **Check:** after loading, the kernel log shows `WM Firmware Version:
-  iq_dma_v65`.
+  iq_dma_v66`.
 - **Back to stock:** delete the file.
 - **Stock firmware:** the driver streams only on firmware with this label.
   On stock firmware, opening the I/Q device fails with "Operation not
