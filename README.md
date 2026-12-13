@@ -10,10 +10,10 @@ samples from the chip's internal capture engine (ICAP) over USB.
 ![USB Stick I/Q in Gqrx](docs/gqrx.png)
 
 ## Features
-* Bands: 2.4 GHz and 5 GHz
+* Bands: 2.4 GHz and 5 GHz; 6 GHz experimental (see below)
 * Widths / rates: 20 MHz (20.0008 MS/s), 40 MHz (40.0016 MS/s), 80 MHz (80.0032 MS/s, continuous)
 * Tuning: any frequency: 5 MHz hardware raster plus a software NCO, 15–20 ms per hardware retune
-* Gain: chip AGC, or a fixed gain: LNA 0–18 dB and LPF 0–16 dB elements
+* Gain: chip AGC, or a fixed gain: LNA 0–30 dB and LPF 0–16 dB elements
 * Interfaces: `/dev/mt7921_iq_<phy>`, `libmt7921iq` + `mt7921iq_rx`, SoapySDR module `driver=mt7921`
 
 > Experimental. Levels are not calibrated, and some register settings were
@@ -96,7 +96,7 @@ options mt76_usb rx_urbs=512
 ```
 
 - `iq_dense=1`: continuous dense formats (40 MHz at 160 MB/s; 80 MHz at
-  320 MB/s, on 5 GHz and 2.4 GHz). Without it, 80 MHz on 5 GHz comes as
+  320 MB/s, on 2.4, 5 and 6 GHz). Without it, 80 MHz on 5 GHz comes as
   snapshots only.
 - `iq_ring_kb=256`: a 256 KiB capture ring.
 - `rx_urbs=512`: more USB buffering against host stalls.
@@ -154,7 +154,7 @@ mt7921iq_rx -F 2442 -w 80 -t 10 out.cs16   # 80 MHz centred at 2442 MHz, 10 s
 - **Device options:** append `,chain=1` for RX chain 1, or
   `,device=/dev/mt7921_iq_phy1` to pick a stick.
 - **Gain:** AGC on uses the chip's AGC. With it off, set the gain elements
-  `LNA` (0–18 dB) and `LPF` (0–16 dB).
+  `LNA` (0–30 dB) and `LPF` (0–16 dB).
 - **80 MS/s:** GNU Radio itself is usually the bottleneck. Keep the
   flowgraph light or decimate early.
 
@@ -166,11 +166,22 @@ mt7921iq_rx -F 2442 -w 80 -t 10 out.cs16   # 80 MHz centred at 2442 MHz, 10 s
 - **Fixed gain** removes the AGC's gain dips on other stations' frames
   (hundreds per second on a busy channel) at the same SNR. The output is
   then about 13 dB lower, because the AGC's digital gain is missing. The
-  gain steps are measured on 5 GHz; on 2.4 GHz they differ.
+  gain steps are the same on 2.4 and 5 GHz: about 6 dB per LNA code (codes
+  0–5; 6 and 7 are not calibrated by the firmware and are rejected) and
+  2 dB per LPF code.
 - **Known issue:** 80 MHz on 2.4 GHz has no vendor channel; the driver
   widens a 40 MHz channel itself. The usable band is about −35…+39 MHz
   around the centre. Signal quality varies from one stream start to the next
   (cause still open), so reopen if it looks poor.
+- **6 GHz (experimental):** the stick's firmware supports the 6 GHz band, and
+  the driver tunes it directly, without the regulatory domain:
+  `mt7921iq_rx -F 6250 -w 80 -t 10 out.cs16`.
+  - Tested with tones: 20 MHz at 6.0–6.5 GHz and 80 MHz at centres 6030
+    and 6250 MHz, exact and alias-free. 40 MHz is untested, and above
+    6.5 GHz is unverified.
+  - 5920–5995 MHz receives nothing (the end of the 5 GHz band); 6 GHz
+    starts at 6000 MHz.
+  - The SoapySDR module does not offer 6 GHz yet; use `mt7921iq_rx`.
 
 ## Opens
 - Enable TX
