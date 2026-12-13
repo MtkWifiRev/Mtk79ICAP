@@ -8,9 +8,9 @@ Exposes `/dev/mt7921_iq_<phy>` (fork driver) as SoapySDR device
 | Channels | 1 RX |
 | Sample rate | 20.0008 MS/s (20 MHz channel, ~18 MHz usable), 40.0016 MS/s (40 MHz channel, ~36 MHz usable) or 80.0032 MS/s (80 MHz channel, see below) |
 | Formats | CS16 (native, full scale 8192), CF32 |
-| Tuning (20 MHz) | 2409.5–2474.5, 2481.5–2486.5, 5002.5–5997.5 MHz, any frequency |
-| Tuning (40 MHz) | 2419.5–2464.5, 5012.5–5987.5 MHz, any frequency |
-| 80 MHz (rate 80.0032 MS/s) | 5032.5–5967.5 MHz, and 2419.5–2464.5 MHz with `iq_dense=1` (center 2442 covers 2402–2482 MHz: tones exact from −39 to +39 MHz, the low edge rolls off from about −35 MHz). On 2.4 GHz the driver sets a 40 MHz channel and widens it itself. **Continuous** with the driver parameter `iq_dense=1` (DENSE80, 320 MB/s; use `iq_ring_kb=256`). Without it, 5 GHz only: separate 8192-sample (102.4 µs) snapshots, not continuous, for spectrum and waterfall views only |
+| Tuning (20 MHz) | 2409.5–2474.5, 2481.5–2486.5, 5002.5–5902.5 MHz, and 5997.5–7127.5 MHz (6 GHz, experimental), any frequency. 5 GHz receives nothing from about 5920 MHz up |
+| Tuning (40 MHz) | 2419.5–2464.5, 5012.5–5902.5 MHz, and 6007.5–7117.5 MHz (6 GHz, untested), any frequency |
+| 80 MHz (rate 80.0032 MS/s) | 5032.5–5902.5 MHz, 6027.5–7097.5 MHz (6 GHz, experimental: tones exact at centers 6030 and 6250 MHz), and 2419.5–2464.5 MHz with `iq_dense=1` (center 2442 covers 2402–2482 MHz: tones exact from −39 to +39 MHz, the low edge rolls off from about −35 MHz). On 2.4 GHz the driver sets a 40 MHz channel and widens it itself. **Continuous** with the driver parameter `iq_dense=1` (DENSE80, 320 MB/s; use `iq_ring_kb=256`). Without it, 5 GHz only: separate 8192-sample (102.4 µs) snapshots, not continuous, for spectrum and waterfall views only |
 | 40 MHz with `iq_dense=1` | DENSE40, 160 MB/s instead of PACK96 at 240 MB/s; same rate and tuning |
 | RX chain | setting / device arg `chain` = 0 or 1: with `iq_dense`, 1 streams RX chain 1 (tap 13) at the full rate; changing it retunes |
 | Gain | AGC (default) or manual: `setGainMode(false)` holds the streamed RX chain at a fixed analog gain. Elements `LNA` 0–30 dB (6 dB steps, codes 0–5) and `LPF` 0–16 dB (2 dB steps, codes 0–8); overall 0–46 dB, filled LNA first; default 44 dB |

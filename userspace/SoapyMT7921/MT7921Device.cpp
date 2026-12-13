@@ -106,24 +106,32 @@ double lpfDb(unsigned code) { return (code - MT7921IQ_LPF_MIN) * MT7921IQ_LPF_ST
 struct Band {
 	double lo, hi;	/* hardware centers: lo + k * 5 MHz up to hi */
 };
+/* 5 GHz ends at a hardware center of 5900 MHz: from about 5920 MHz up the
+ * 5 GHz band receives nothing (tone test, 20 MHz). 6 GHz (experimental) is
+ * its own band, 5950 + 5 * ch: tone-checked at 20 MHz from 6000 to 6500 MHz
+ * and at 80 MHz around centers 6030 and 6250 MHz; 40 MHz untested.
+ */
 const std::vector<Band> kBands20 = {
 	{2412e6, 2472e6},	/* 2407 + 5 * ch */
 	{2484e6, 2484e6},
-	{5005e6, 5995e6},	/* 5000 + 5 * ch */
+	{5005e6, 5900e6},	/* 5000 + 5 * ch */
+	{6000e6, 7125e6},	/* 6 GHz: 5950 + 5 * ch */
 };
 /* 40 MHz: control channel 10 MHz below the center must exist */
 const std::vector<Band> kBands40 = {
 	{2422e6, 2462e6},
-	{5015e6, 5985e6},
+	{5015e6, 5900e6},
+	{6010e6, 7115e6},
 };
 
 /* 80 MHz: 2.4 GHz needs the driver's iq_dense (a 40 MHz channel widened by
- * the driver; the camera band 2402-2482 MHz fits at center 2442); 5 GHz with
- * the control channel 30 MHz below the center.
+ * the driver; the camera band 2402-2482 MHz fits at center 2442); 5 and
+ * 6 GHz with the control channel 30 MHz below the center.
  */
 const std::vector<Band> kBands80 = {
 	{2422e6, 2462e6},
-	{5035e6, 5965e6},
+	{5035e6, 5900e6},
+	{6030e6, 7095e6},
 };
 
 const std::vector<Band> &bands(unsigned bw)

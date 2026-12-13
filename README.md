@@ -181,7 +181,7 @@ mt7921iq_rx -F 2442 -w 80 -t 10 out.cs16   # 80 MHz centred at 2442 MHz, 10 s
     6.5 GHz is unverified.
   - 5920–5995 MHz receives nothing (the end of the 5 GHz band); 6 GHz
     starts at 6000 MHz.
-  - The SoapySDR module does not offer 6 GHz yet; use `mt7921iq_rx`.
+  - The SoapySDR module offers 6 GHz too (e.g. gqrx at 6250 MHz).
 
 ## Opens
 - Enable TX
