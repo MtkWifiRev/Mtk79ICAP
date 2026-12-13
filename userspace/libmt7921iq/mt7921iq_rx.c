@@ -9,8 +9,8 @@
  * The device must be on a monitor interface; opening it starts the stream.
  * Chunk events (generation changes, gaps, overruns) and final counters go to
  * stderr. -R also keeps the raw IQB2 stream for offline analysis. -g holds
- * the receive gain at an analog code (5 GHz: LNA 2-5, LPF 0-8; LNA 5, LPF 7
- * is the AGC's idle gain) instead of the AGC.
+ * the receive gain at an analog code (LNA 0-5; 5 GHz: LNA 2-5 and LPF 0-8
+ * usable; LNA 5, LPF 7 is the AGC's idle gain) instead of the AGC.
  */
 #include <errno.h>
 #include <fcntl.h>

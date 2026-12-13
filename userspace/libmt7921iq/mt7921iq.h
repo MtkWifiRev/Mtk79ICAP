@@ -205,11 +205,15 @@ int mt7921iq_tune_chain(int fd, double hz, unsigned bw_mhz, int chain,
  *    for 16-19 us, hundreds per second on a busy primary) are gone;
  *  - the output is about 13 dB below the AGC's level (scaling only);
  *  - the hardware's blanking runs (exact zeros) remain.
- * 2.4 GHz codes are not mapped yet. The driver takes LNA 0-7, LPF 0-15.
+ * LNA is limited to 0-5, the codes the vendor firmware calibrates (6 and
+ * 7 are never calibrated); on 5 GHz codes 0 and 1 also give exact-zero
+ * words (2 % / 0.2 %). 2.4 GHz has the same steps (LNA 1 -> 0 about 8 dB;
+ * a strong signal compresses LNA 5). LPF 0-15 is
+ * passed on; 0-8 is the usable range.
  * Returns 0 or -errno (-EINVAL out of range, -EBUSY gain forced by
  * somebody else).
  */
-#define MT7921IQ_LNA_MIN	2	/* usable range on 5 GHz */
+#define MT7921IQ_LNA_MIN	0	/* calibrated range, both bands */
 #define MT7921IQ_LNA_MAX	5
 #define MT7921IQ_LPF_MIN	0
 #define MT7921IQ_LPF_MAX	8

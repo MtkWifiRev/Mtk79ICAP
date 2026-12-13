@@ -1040,6 +1040,9 @@ int mt7921iq_set_gain(int fd, int hold, unsigned lna, unsigned lpf)
 		.lpf = hold ? lpf : 0,
 	};
 
+	/* Also against older drivers, which took LNA 6 and 7. */
+	if (hold && (lna > MT7921IQ_LNA_MAX || lpf > MT7921_IQ_GAIN_LPF_MAX))
+		return -EINVAL;
 	return ioctl(fd, MT7921_IQ_IOC_SET_GAIN, &g) < 0 ? -errno : 0;
 }
 

@@ -13,7 +13,7 @@ Exposes `/dev/mt7921_iq_<phy>` (fork driver) as SoapySDR device
 | 80 MHz (rate 80.0032 MS/s) | 5032.5–5967.5 MHz, and 2419.5–2464.5 MHz with `iq_dense=1` (center 2442 covers 2402–2482 MHz: tones exact from −39 to +39 MHz, the low edge rolls off from about −35 MHz). On 2.4 GHz the driver sets a 40 MHz channel and widens it itself. **Continuous** with the driver parameter `iq_dense=1` (DENSE80, 320 MB/s; use `iq_ring_kb=256`). Without it, 5 GHz only: separate 8192-sample (102.4 µs) snapshots, not continuous, for spectrum and waterfall views only |
 | 40 MHz with `iq_dense=1` | DENSE40, 160 MB/s instead of PACK96 at 240 MB/s; same rate and tuning |
 | RX chain | setting / device arg `chain` = 0 or 1: with `iq_dense`, 1 streams RX chain 1 (tap 13) at the full rate; changing it retunes |
-| Gain | AGC (default) or manual: `setGainMode(false)` holds the streamed RX chain at a fixed analog gain. Elements `LNA` 0–18 dB (6 dB steps) and `LPF` 0–16 dB (2 dB steps); overall 0–34 dB, filled LNA first; default 32 dB |
+| Gain | AGC (default) or manual: `setGainMode(false)` holds the streamed RX chain at a fixed analog gain. Elements `LNA` 0–30 dB (6 dB steps, codes 0–5) and `LPF` 0–16 dB (2 dB steps, codes 0–8); overall 0–46 dB, filled LNA first; default 44 dB |
 
 - **Tuning.** The receiver tunes in 5 MHz steps through the driver ioctl,
   with a gap of about 15–20 ms. The remainder is shifted in software, so
@@ -31,14 +31,22 @@ Exposes `/dev/mt7921_iq_<phy>` (fork driver) as SoapySDR device
   - **Manual mode** (`setGainMode(false)`, gqrx: untick "Hardware AGC")
     holds the analog gain (driver ioctl `MT7921_IQ_IOC_SET_GAIN`). It
     applies live, with no gap, and survives retunes.
-  - **Default 32 dB** = LNA 5 / LPF 7, the AGC's own idle gain: the same
+  - **Default 44 dB** = LNA 5 / LPF 7, the AGC's own idle gain: the same
     SNR, and the output is about 13 dB lower (the AGC's digital gain is
     missing; scaling only).
   - **Elements:** `LNA` sets the noise figure (each 6 dB step down costs
     SNR); `LPF` comes after it (same SNR at every step).
-  - **Measured on 5 GHz;** 2.4 GHz steps are not mapped yet.
+  - **LNA codes 0–5 only** (2026-12-02): the vendor firmware calibrates
+    exactly these (DC calibration steps 5..0 on both bands); 6 and 7 are
+    rejected by the driver. On 5 GHz, codes 0 and 1 (0–6 dB) also give
+    some exact-zero words. Before 2026-12-02 the element covered codes 2–5
+    only, so the old 32 dB default is today's 44 dB.
+  - **Measured on 5 GHz and 2.4 GHz (2026-12-02):** the same steps within
+    about 2 dB. On 2.4 GHz LNA 5→1 is 5.5–6.3 dB per step and 1→0 about
+    8 dB; LPF is 1.9 dB per step. A strong nearby signal compresses LNA 5:
+    lower the LNA, not the LPF.
   - **What remains:** the hardware's frame-synchronous blanking (runs of
-    exact-zero samples, 0.02 % at 32 dB, fewer at lower gains).
+    exact-zero samples, 0.02 % at 44 dB, fewer at lower gains).
 - **Discontinuities.** Blocks dropped by the driver (slow consumer) and ring
   overruns come back from `readStream` as `SOAPY_SDR_OVERFLOW`.
 - **Timestamps.** `timeNs` is the MCU tick at the generation start plus the
@@ -94,7 +102,7 @@ source and the device "MT7921AU I/Q (phyN)".
   before and after.
 - **Gain** (`soapy_gain_test.py`, 2026-10-14, DENSE80 at 5775 MHz on a busy
   primary, CW at +7.3 MHz): AGC 236–292 gain dips/s; manual 0 at every
-  setting. Tone level: 32 dB = 366–369, 34 dB = 450, 12 dB = 42; AGC
+  setting. Tone level (old scale, codes 2–5): 32 dB = 366–369, 34 dB = 450, 12 dB = 42; AGC
   1,641–1,670. Element/overall mapping and the driver state read back as
   set; 0 overflows in 9 s at 80 MS/s; close restores the AGC.
 - **Python bindings quirk:** under Python 3.14, `SoapySDR.Device({...})` with

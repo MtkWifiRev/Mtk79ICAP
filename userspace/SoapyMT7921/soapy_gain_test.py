@@ -62,7 +62,9 @@ steps = [('AGC', lambda: dev.setGainMode(SOAPY_SDR_RX, 0, True)),
          ('manual (default)', lambda: dev.setGainMode(SOAPY_SDR_RX, 0, False)),
          ('LPF 16 dB', lambda: dev.setGain(SOAPY_SDR_RX, 0, 'LPF', 16)),
          ('overall 12 dB', lambda: dev.setGain(SOAPY_SDR_RX, 0, 12)),
-         ('overall 32 dB', lambda: dev.setGain(SOAPY_SDR_RX, 0, 32)),
+         ('overall 24 dB', lambda: dev.setGain(SOAPY_SDR_RX, 0, 24)),
+         ('overall 44 dB', lambda: dev.setGain(SOAPY_SDR_RX, 0, 44)),
+         ('LNA 99 dB', lambda: dev.setGain(SOAPY_SDR_RX, 0, 'LNA', 99)),
          ('AGC', lambda: dev.setGainMode(SOAPY_SDR_RX, 0, True))]
 st = dev.setupStream(SOAPY_SDR_RX, SOAPY_SDR_CS16, [0])
 dev.activateStream(st)

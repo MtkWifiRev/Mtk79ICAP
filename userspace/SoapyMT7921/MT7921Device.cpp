@@ -29,12 +29,14 @@
  *   retunes. On a busy channel this removes the AGC's gain dips on other
  *   stations' frames (about -4 dB for 16-19 us each) at the same SNR. Two
  *   elements in approximate dB, both measured on 5 GHz:
- *    - "LNA": 0-18 dB in 6 dB steps (codes 2-5); it sets the noise figure;
+ *    - "LNA": 0-30 dB in 6 dB steps (codes 0-5, the codes the vendor
+ *      calibrates; on 5 GHz codes 0 and 1 also give some exact-zero
+ *      words); it sets the noise figure;
  *    - "LPF": 0-16 dB in 2 dB steps (codes 0-8).
- *   The overall gain fills LNA first. 32 dB (LNA 5, LPF 7) is the AGC's
+ *   The overall gain fills LNA first. 44 dB (LNA 5, LPF 7) is the AGC's
  *   idle gain and is the default. Manual output is about 13 dB below the
- *   AGC's level (no digital gain), with the same SNR. 2.4 GHz codes are not
- *   mapped (the steps differ there). Setting "LNA"/"LPF" in AGC mode only
+ *   AGC's level (no digital gain), with the same SNR. 2.4 GHz has the same
+ *   steps (measured 2026-12-02; LNA 1 -> 0 is about 8 dB). Setting "LNA"/"LPF" in AGC mode only
  *   stores the values for manual mode.
  * - Discontinuities (driver-dropped blocks, ring overruns) are reported as
  *   SOAPY_SDR_OVERFLOW, dropping the first piece after the gap; retunes are
@@ -80,7 +82,7 @@ const size_t kMTU = 1 << 16;
 const size_t kRawRead = 4 << 20;
 /* Generations from before the latest tunes; random 31-bit ids */
 const size_t kStaleMax = 16;
-/* Gain elements in approximate dB, 0 at the lowest usable code (5 GHz). */
+/* Gain elements in approximate dB (5 GHz steps), 0 at code 0. */
 const double kLnaMaxDb = (MT7921IQ_LNA_MAX - MT7921IQ_LNA_MIN) * MT7921IQ_LNA_STEP_DB;
 const double kLpfMaxDb = (MT7921IQ_LPF_MAX - MT7921IQ_LPF_MIN) * MT7921IQ_LPF_STEP_DB;
 

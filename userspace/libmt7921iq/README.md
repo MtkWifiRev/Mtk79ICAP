@@ -48,14 +48,17 @@ the device node.
 - `hold = 0` is the chip's AGC, the default after every open.
 - `hold = 1` fixes the streamed RX chain(s) at the analog code. It applies
   live, with no gap, survives retunes, and is released on close.
-- **5 GHz codes** (`MT7921IQ_LNA_*`, `MT7921IQ_LPF_*`):
-  - LNA 2–5 at about 6 dB per step; it sets the noise figure;
+- **LNA range 0–5** (`MT7921IQ_LNA_MIN/MAX`): the codes the vendor
+  firmware calibrates; the lib and the driver reject 6 and 7 (`-EINVAL`).
+- **5 GHz codes** (`MT7921IQ_LPF_*`):
+  - LNA 2–5 at about 6 dB per step; it sets the noise figure; 0 and 1 also
+    give some exact-zero words;
   - LPF 0–8 at about 2 dB per step, same SNR;
   - LNA 5 / LPF 7 is the AGC's idle gain.
 - **Under the hold:** the AGC's gain dips on other stations' frames are
   gone, and the output is about 13 dB below the AGC's level.
 - **Remains:** blanking runs (exact zeros).
-- 2.4 GHz codes are not mapped yet.
+- 2.4 GHz has the same steps (2026-12-02; LNA 1→0 about 8 dB).
 
 ## 40 MHz (PACK96)
 

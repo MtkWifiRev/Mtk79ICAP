@@ -133,8 +133,12 @@ struct mt7921_iq_snap_meta {
  *   figure, 5 is the AGC's idle choice) and LPF 0-8 (about 2 dB per step,
  *   same SNR). LNA 6/7 repeat 3/4; LNA 0/1 and LPF 9-15 (except 11) give
  *   zero words.
- * - 2.4 GHz codes are not mapped (they differ: LNA 4 is louder than 5).
- * The driver takes the full fields (LNA 0-7, LPF 0-15).
+ * - 2.4 GHz (2442 MHz, 2026-12-02): the same steps. LNA 5..1 about 5.5-6.3 dB
+ *   each, 1 -> 0 about 8 dB; LPF about 1.9 dB. A strong signal compresses
+ *   LNA 5, which is what made LNA 4 look louder in 2026-10.
+ * The driver takes LNA 0-5 (the codes the vendor firmware calibrates: its
+ * DC calibration steps LNA 5..0 on both bands; 6 and 7 are never
+ * calibrated) and the full LPF field 0-15.
  * The hold is live: no restart, no new generation. It is released before
  * every retune and stop (the channel set runs under AGC), re-applied after
  * the restart, and released on close.
@@ -144,13 +148,13 @@ struct mt7921_iq_snap_meta {
  */
 struct mt7921_iq_gain {
 	__u32 mode;		/* MT7921_IQ_GAIN_* */
-	__u32 lna;		/* HOLD: LNA code 0-7 */
+	__u32 lna;		/* HOLD: LNA code 0-5 */
 	__u32 lpf;		/* HOLD: LPF code 0-15 */
 	__u32 reserved;
 };
 #define MT7921_IQ_GAIN_AGC	0
 #define MT7921_IQ_GAIN_HOLD	1
-#define MT7921_IQ_GAIN_LNA_MAX	7
+#define MT7921_IQ_GAIN_LNA_MAX	5
 #define MT7921_IQ_GAIN_LPF_MAX	15
 #define MT7921_IQ_IOC_SET_GAIN	_IOWR('q', 3, struct mt7921_iq_gain)
 #define MT7921_IQ_IOC_GET_GAIN	_IOR('q', 4, struct mt7921_iq_gain)
