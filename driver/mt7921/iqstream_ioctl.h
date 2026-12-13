@@ -84,7 +84,11 @@ struct mt7921_iq_snap_meta {
  * Retune the receiver on the opener's stream: stop the firmware stream,
  * send the sniffer channel command for the nearest raster point, restart.
  * 20 MHz (20.0008 MS/s, PACK32): 5 MHz raster, 2412-2472, 2484 and
- * 5005-5995 MHz. 40 MHz (40.0016 MS/s, PACK96, ~36 MHz usable): 5 MHz
+ * 5005-5995 MHz (5 GHz band; receives nothing from about 5920 MHz up), plus
+ * 6000-7125 MHz on the 6 GHz band (experimental; tone-checked at 6000-6500
+ * MHz 2026-12-13, 6.9 GHz and up unverified). 6 GHz also takes
+ * 40 MHz centers 6008-7117 and 80 MHz centers 6028-7097 MHz (80 MHz
+ * DENSE80 tone-checked at centers 6030 and 6250 MHz; 40 MHz untested). 40 MHz (40.0016 MS/s, PACK96, ~36 MHz usable): 5 MHz
  * raster, centers 2422-2462 and 5015-5985 MHz; PACK96 at 240 MB/s
  * (PACK32_40 at 320 MB/s with the experimental module parameter iq_tap80).
  * 80 MHz (RAW80 snapshots, 80.0032 MS/s per lane, 8192 samples = 102.4 us

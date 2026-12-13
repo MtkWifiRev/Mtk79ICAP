@@ -1853,6 +1853,12 @@ static int mt7921_iqs_freq_to_chan(u32 khz, u32 bw, enum nl80211_band *band,
 			*ch = clamp_t(u32, DIV_ROUND_CLOSEST(mhz - 2407, 5), 3, 11);
 			return 0;
 		}
+		/* 6 GHz (experimental): control channel 30 MHz below the center */
+		if (mhz >= 6028 && mhz <= 7097) {
+			*band = NL80211_BAND_6GHZ;
+			*ch = clamp_t(u32, DIV_ROUND_CLOSEST(mhz - 5950, 5), 16, 229);
+			return 0;
+		}
 		/* 5 GHz: control channel 30 MHz below the center */
 		if (mhz < 5033 || mhz > 5967)
 			return -ERANGE;
@@ -1867,6 +1873,10 @@ static int mt7921_iqs_freq_to_chan(u32 khz, u32 bw, enum nl80211_band *band,
 		} else if (mhz >= 5013 && mhz <= 5987) {
 			*band = NL80211_BAND_5GHZ;
 			*ch = clamp_t(u32, DIV_ROUND_CLOSEST(mhz - 5000, 5), 3, 197);
+		} else if (mhz >= 6008 && mhz <= 7117) {
+			/* 6 GHz (experimental) */
+			*band = NL80211_BAND_6GHZ;
+			*ch = clamp_t(u32, DIV_ROUND_CLOSEST(mhz - 5950, 5), 12, 233);
 		} else {
 			return -ERANGE;
 		}
@@ -1881,6 +1891,10 @@ static int mt7921_iqs_freq_to_chan(u32 khz, u32 bw, enum nl80211_band *band,
 	} else if (mhz >= 5003 && mhz <= 5997) {
 		*band = NL80211_BAND_5GHZ;
 		*ch = clamp_t(u32, DIV_ROUND_CLOSEST(mhz - 5000, 5), 1, 199);
+	} else if (mhz >= 5998 && mhz <= 7127) {
+		/* 6 GHz (experimental, 20 MHz only): channel = (f - 5950) / 5 */
+		*band = NL80211_BAND_6GHZ;
+		*ch = clamp_t(u32, DIV_ROUND_CLOSEST(mhz - 5950, 5), 10, 235);
 	} else {
 		return -ERANGE;
 	}
@@ -1891,6 +1905,8 @@ static u32 mt7921_iqs_chan_to_khz(enum nl80211_band band, u8 ch)
 {
 	if (band == NL80211_BAND_2GHZ)
 		return ch == 14 ? 2484000 : (2407 + 5 * ch) * 1000;
+	if (band == NL80211_BAND_6GHZ)
+		return (5950 + 5 * ch) * 1000;
 	return (5000 + 5 * ch) * 1000;
 }
 
