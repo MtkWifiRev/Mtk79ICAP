@@ -27,13 +27,20 @@
  * WARNING: this stub is NOT correct for an mt7915 or mt7996 build. If those
  * are ever enabled here, implement it properly or move to a kernel that has
  * the real helper.
+ *
+ * 7.3 is known to have the real helper, so it is used from there on. The stub
+ * has its own name and is mapped in with a macro, so it cannot clash with the
+ * mac80211.h declaration on an older kernel that already has (or backported)
+ * the helper.
  */
-#ifndef MT76_HAVE_IEEE80211_TXQ_AQL_PENDING
-static inline bool
-ieee80211_txq_aql_pending(struct ieee80211_hw *hw, struct ieee80211_txq *txq)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0) && \
+	!defined(MT76_HAVE_IEEE80211_TXQ_AQL_PENDING)
+static inline u32
+mt76_compat_txq_aql_pending(struct ieee80211_hw *hw, struct ieee80211_txq *txq)
 {
-	return false;
+	return 0;
 }
+#define ieee80211_txq_aql_pending mt76_compat_txq_aql_pending
 #endif
 
 #endif /* __MT76_COMPAT_MT7921_H */
