@@ -37,6 +37,10 @@ redistribute MediaTek's file. The patcher builds it from the copy your
 distribution installed (linux-firmware build `20260224110949`, sha256
 `b94217a9…`); anything else is refused.
 
+The patch is written in C and built with
+[MtkMon](https://github.com/MtkWifiRev/MtkMon), our firmware patching framework.
+You only need MtkMon to change the patch.
+
 ```sh
 python3 firmware/mt7961-iq-fw-v66.py          # finds /lib/firmware/mediatek/WIFI_RAM_CODE_MT7961_1.bin{,.zst,.xz}
 sudo install -m 644 WIFI_RAM_CODE_MT7961_1.bin /lib/firmware/mediatek/
