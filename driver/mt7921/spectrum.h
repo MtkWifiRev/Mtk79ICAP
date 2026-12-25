@@ -378,6 +378,8 @@ int mt7921_spectrum_init(struct mt792x_dev *dev, struct dentry *dir);
 int mt7921_spectrum_iq_arm(struct mt792x_dev *dev);
 int mt7921_spectrum_iq_dump_begin(struct mt792x_dev *dev);
 int mt7921_spectrum_iq_disarm(struct mt792x_dev *dev);
+int mt7921_spectrum_at_set(struct mt792x_dev *dev, u32 index, u32 value);
+int mt7921_spectrum_tx_off(struct mt792x_dev *dev);
 void mt7921_mcu_rx_spectrum_event(struct mt792x_dev *dev, struct sk_buff *skb);
 
 #endif /* __MT7921_SPECTRUM_H */

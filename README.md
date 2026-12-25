@@ -42,14 +42,14 @@ The patch is written in C and built with
 You only need MtkMon to change the patch.
 
 ```sh
-python3 firmware/mt7961-iq-fw-v66.py          # finds /lib/firmware/mediatek/WIFI_RAM_CODE_MT7961_1.bin{,.zst,.xz}
+python3 firmware/mt7961-iq-fw-v67.py          # finds /lib/firmware/mediatek/WIFI_RAM_CODE_MT7961_1.bin{,.zst,.xz}
 sudo install -m 644 WIFI_RAM_CODE_MT7961_1.bin /lib/firmware/mediatek/
 ```
 
 - **Which file loads:** the uncompressed file takes priority over the
   distribution's `.zst`/`.xz`.
 - **Check:** after loading, the kernel log shows `WM Firmware Version:
-  iq_dma_v66`.
+  iq_dma_v67`.
 - **Back to stock:** delete the file.
 - **Stock firmware:** the driver streams only on firmware with this label.
   On stock firmware, opening the I/Q device fails with "Operation not
@@ -187,8 +187,38 @@ mt7921iq_rx -F 2442 -w 80 -t 10 out.cs16   # 80 MHz centred at 2442 MHz, 10 s
     starts at 6000 MHz.
   - The SoapySDR module offers 6 GHz too (e.g. gqrx at 6250 MHz).
 
+## Transmit (experimental)
+
+> Tested on one stick (kernel 7.3.6) with a 2 MHz wide picture at 5785 MHz:
+> receive, transmit, receive again. Wide pictures were tested only with the
+> player's own firmware image.
+
+Firmware `iq_dma_v67` can also transmit pictures that show up in the waterfall
+of another receiver. The tools are in MtkMon,
+[`patches/mt7961/20260224/spectrum_paint`](https://github.com/MtkWifiRev/MtkMon/tree/master/patches/mt7961/20260224/spectrum_paint);
+read the README there first: **it transmits a raw signal without listening
+before.** Use a frequency you are allowed to use.
+
+**Receive or transmit, not both at once.** Changing over takes a chip reset. As root:
+
+```sh
+tools/load.sh installed                       # reset, scan, interface down
+tools/paint.py tools/example.png out.npz 2.0
+tools/play.py out.npz --freq 5785
+tools/load.sh installed                       # reset again, then back to receiving:
+/path/to/Mtk79ICAP/userspace/mt7921iq-setup.sh
+```
+
+- **Interlock:** while `play.py` runs, `/dev/mt7921_iq_*` cannot be opened, and
+  `play.py` refuses to start while a receiver has it open or the interface is
+  up. `txlock.ko` is not needed.
+- **Interface for other tools:** debugfs `spectrum/tx`. Opening it reserves the
+  stick; writing `play` starts the player with the parameters in its control
+  block and returns when it is done. If the tool dies, closing the file switches
+  the transmitter off.
+
 ## Opens
-- Enable TX
+- Receive while transmitting
 - Explore DBDC (Dual-Band Dual-Concurrent)
 
 ## License

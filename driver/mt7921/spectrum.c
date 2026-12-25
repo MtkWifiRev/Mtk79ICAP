@@ -855,6 +855,35 @@ int mt7921_spectrum_iq_disarm(struct mt792x_dev *dev)
 	return ret;
 }
 
+/* Queue an AT command; returns before the firmware has run it. Caller holds
+ * the mt792x mutex.
+ */
+int mt7921_spectrum_at_set(struct mt792x_dev *dev, u32 index, u32 value)
+{
+	lockdep_assert_held(&dev->mt76.mutex);
+	return mt7921_spectrum_at(dev, false, index, value);
+}
+
+/* Transmitter off and out of test mode, if a transmit tool left it on (it
+ * was killed): the same commands the tool ends with. Nothing in normal mode.
+ */
+int mt7921_spectrum_tx_off(struct mt792x_dev *dev)
+{
+	int ret = 0;
+
+	mt792x_mutex_acquire(dev);
+	if (dev->spectrum->fw_mode == MT7921_TM_TESTMODE) {
+		mt7921_spectrum_at(dev, false, 1, 0);	/* stop the tone */
+		msleep(100);
+		mt7921_spectrum_at(dev, false, 2, 0);	/* mute */
+		msleep(100);
+		ret = mt7921_spectrum_set_mode(dev, MT7921_TM_NORMAL);
+	}
+	mt792x_mutex_release(dev);
+
+	return ret;
+}
+
 static ssize_t
 mt7921_spectrum_ctrl_set(struct file *file, const char __user *user_buf,
 			 size_t count, loff_t *ppos)

@@ -207,6 +207,23 @@ static const u16 iq_w24_agc_bw20[48] = {
  */
 #define IQ_FW_LABEL		"iq_dma_v"
 #define IQ_FW_MIN		65
+#define IQ_FW_MIN_TX		67	/* has the transmit player */
+
+/* Transmit player (MtkMon spectrum_paint/src/tx_paint.c): started by mailbox
+ * operation 4, parameters in the control block, which userspace fills.
+ */
+#define IQ_TX_TRIG		0x02017300
+#define IQ_TX_TRIG_PLAY		4
+#define IQ_TX_CB(n)		(0x02017344 + 4 * (n))
+#define IQ_TX_CB_ROWS		1
+#define IQ_TX_CB_REPEATS	3
+#define IQ_TX_CB_CYCLES		4	/* per repeat */
+#define IQ_TX_CB_PICTURES	6
+#define IQ_TX_CB_STATE		7
+#define IQ_TX_STATE_DONE	2
+#define IQ_TX_CPU_KHZ		128000
+#define IQ_TX_MAX_MS		12500	/* the player itself stops at 12 s */
+#define IQ_TX_MARGIN_MS		100
 
 #define IQ_ARM_TIMEOUT_MS	2000
 #define IQ_STOP_TIMEOUT_MS	5000
@@ -236,6 +253,7 @@ struct mt7921_iqs {
 	char name[32];
 	bool misc_registered;
 	bool opened;		/* char device held: stream wanted */
+	bool tx_claimed;	/* debugfs spectrum/tx held: no stream may start */
 	bool fw_running;	/* stream set up, registers saved */
 	/* The mode-6 builder owns the MCU: every MCU command sent meanwhile
 	 * times out and forces a chip reset. hw_lock is innermost (taken
@@ -712,6 +730,143 @@ static const struct file_operations mt7921_iqs_rf_spi_fops = {
 	.read = mt7921_iqs_rf_spi_read,
 	.write = mt7921_iqs_rf_spi_write,
 	.llseek = default_llseek,
+};
+
+/* ---- transmit ------------------------------------------------------------ */
+
+static bool mt7921_iqs_hw_ok(struct mt7921_iqs *iqs);
+static u32 mt7921_iqs_fw_version(struct mt792x_dev *dev);
+static void mt7921_iqs_kref_release(struct kref *ref);
+
+/* debugfs spectrum/tx: while it is open the transmit tool owns the stick and
+ * the I/Q stream cannot be opened; it cannot be opened while a stream runs.
+ * They cannot share the chip: the stream would restart after every command of
+ * the transmit tool, and both keep the MCU busy.
+ */
+static int mt7921_iqs_tx_open(struct inode *inode, struct file *file)
+{
+	struct mt7921_iqs *iqs = inode->i_private;
+	u32 ver;
+	int ret = 0;
+
+	mutex_lock(&iqs->ctl_lock);
+	if (iqs->opened || iqs->builder_live || iqs->tx_claimed) {
+		ret = -EBUSY;
+		goto out;
+	}
+	/* A reset that finished before this open no longer matters. */
+	atomic_set(&iqs->chip_reset, 0);
+	if (!mt7921_iqs_hw_ok(iqs)) {
+		ret = -ENODEV;
+		goto out;
+	}
+	ver = mt7921_iqs_fw_version(iqs->dev);
+	if (ver < IQ_FW_MIN_TX) {
+		dev_warn(iqs->dev->mt76.dev,
+			 "iq: firmware %s cannot transmit (needs %s%u or later)\n",
+			 mt76_hw(iqs->dev)->wiphy->fw_version, IQ_FW_LABEL,
+			 IQ_FW_MIN_TX);
+		ret = -EOPNOTSUPP;
+		goto out;
+	}
+	WRITE_ONCE(iqs->tx_claimed, true);
+	kref_get(&iqs->ref);
+	file->private_data = iqs;
+out:
+	mutex_unlock(&iqs->ctl_lock);
+	return ret;
+}
+
+static int mt7921_iqs_tx_release(struct inode *inode, struct file *file)
+{
+	struct mt7921_iqs *iqs = file->private_data;
+
+	mutex_lock(&iqs->ctl_lock);
+	if (iqs->dev && mt7921_iqs_hw_ok(iqs))
+		mt7921_spectrum_tx_off(iqs->dev);
+	WRITE_ONCE(iqs->tx_claimed, false);
+	mutex_unlock(&iqs->ctl_lock);
+	kref_put(&iqs->ref, mt7921_iqs_kref_release);
+
+	return 0;
+}
+
+/* Start the player and return when it is done. It plays with interrupts off
+ * and the chip answers nothing meanwhile; a register read or MCU command that
+ * times out would make the driver reset it. So the mutex is held from before
+ * the start to the end, and nothing here touches the chip in between. Caller
+ * holds ctl_lock, which also makes a disconnect wait.
+ */
+static int mt7921_iqs_tx_play(struct mt7921_iqs *iqs)
+{
+	struct mt792x_dev *dev = iqs->dev;
+	u64 cycles;
+	u32 ms;
+	int ret;
+
+	if (!dev || !mt7921_iqs_hw_ok(iqs))
+		return -ENODEV;
+
+	mt792x_mutex_acquire(dev);
+	if (mt76_rr(dev, IQ_TX_TRIG) || mt76_rr(dev, IQ_MODE)) {
+		ret = -EBUSY;
+		goto out;
+	}
+	/* Bound each factor first: the block is random after power-on. */
+	cycles = min_t(u32, mt76_rr(dev, IQ_TX_CB(IQ_TX_CB_ROWS)), 1 << 10);
+	cycles *= min_t(u32, mt76_rr(dev, IQ_TX_CB(IQ_TX_CB_REPEATS)), 1 << 16);
+	cycles *= min_t(u32, mt76_rr(dev, IQ_TX_CB(IQ_TX_CB_CYCLES)), 1 << 21);
+	cycles *= min_t(u32, mt76_rr(dev, IQ_TX_CB(IQ_TX_CB_PICTURES)), 1 << 4);
+	if (!cycles || cycles > (u64)IQ_TX_MAX_MS * IQ_TX_CPU_KHZ) {
+		ret = -EINVAL;
+		goto out;
+	}
+	ms = div_u64(cycles, IQ_TX_CPU_KHZ) + IQ_TX_MARGIN_MS;
+
+	mt76_wr(dev, IQ_TX_CB(IQ_TX_CB_STATE), 0);
+	mt76_wr(dev, IQ_TX_TRIG, IQ_TX_TRIG_PLAY);
+	/* Any command makes the firmware look at the mailbox. This one is not
+	 * waited for and sets a parameter the tool has already set to 0.
+	 */
+	ret = mt7921_spectrum_at_set(dev, 70, 0);
+	if (ret) {
+		mt76_wr(dev, IQ_TX_TRIG, 0);
+		goto out;
+	}
+	msleep(ms);
+	if (mt76_rr(dev, IQ_TX_TRIG) ||
+	    mt76_rr(dev, IQ_TX_CB(IQ_TX_CB_STATE)) != IQ_TX_STATE_DONE)
+		ret = -ETIMEDOUT;
+out:
+	mt792x_mutex_release(dev);
+	return ret;
+}
+
+static ssize_t mt7921_iqs_tx_write(struct file *file, const char __user *ubuf,
+				   size_t count, loff_t *ppos)
+{
+	struct mt7921_iqs *iqs = file->private_data;
+	char buf[8] = {};
+	int ret;
+
+	if (count >= sizeof(buf) || copy_from_user(buf, ubuf, count))
+		return -EINVAL;
+	if (strcmp(strim(buf), "play"))
+		return -EINVAL;
+
+	mutex_lock(&iqs->ctl_lock);
+	ret = mt7921_iqs_tx_play(iqs);
+	mutex_unlock(&iqs->ctl_lock);
+
+	return ret ?: count;
+}
+
+static const struct file_operations mt7921_iqs_tx_fops = {
+	.owner = THIS_MODULE,
+	.open = mt7921_iqs_tx_open,
+	.write = mt7921_iqs_tx_write,
+	.release = mt7921_iqs_tx_release,
+	.llseek = noop_llseek,
 };
 
 /* ---- stream control ---------------------------------------------------- */
@@ -2095,12 +2250,15 @@ static int mt7921_iqs_misc_open(struct inode *inode, struct file *file)
 					      struct mt7921_iqs, misc);
 	int ret;
 
+	/* Checked before the lock too: a playing transmitter holds it. */
+	if (READ_ONCE(iqs->tx_claimed))
+		return -EBUSY;
 	mutex_lock(&iqs->ctl_lock);
 	if (!iqs->dev) {
 		ret = -ENODEV;
 		goto out;
 	}
-	if (iqs->opened) {
+	if (iqs->opened || iqs->tx_claimed) {
 		ret = -EBUSY;
 		goto out;
 	}
@@ -2263,6 +2421,7 @@ int mt7921_iqs_init(struct mt792x_dev *dev, struct dentry *dir)
 	debugfs_create_file("iq_stream_stats", 0400, dir, iqs,
 			    &mt7921_iqs_stats_fops);
 	debugfs_create_file("rf_spi", 0600, dir, iqs, &mt7921_iqs_rf_spi_fops);
+	debugfs_create_file("tx", 0200, dir, iqs, &mt7921_iqs_tx_fops);
 
 	snprintf(iqs->name, sizeof(iqs->name), "mt7921_iq_%s",
 		 wiphy_name(mt76_hw(dev)->wiphy));
